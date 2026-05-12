@@ -1,0 +1,7 @@
+# Directories to skip
+.venv/
+__pycache__/
+migrations/
+
+# Generated code
+*_pb2.py

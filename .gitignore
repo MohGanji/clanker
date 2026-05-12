@@ -1,0 +1,16 @@
+# Coverage artifacts
+coverage/
+coverage.json
+coverage.info
+coverage.out
+*.lcov
+htmlcov/
+.coverage
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+dist/
+build/

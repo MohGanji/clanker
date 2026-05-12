@@ -1,0 +1,56 @@
+name: CRAP Score Check
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  crap-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install dependencies
+        run: pip install coverage
+
+      - name: Run tests with coverage
+        run: coverage run -m pytest
+
+      - name: Generate coverage report
+        run: coverage json -o coverage.json
+
+      - name: Calculate CRAP scores
+        run: python3 scripts/crap_score.py src -c coverage.json -t 30.0 -f json -b . > crap-report.json
+
+      - name: Enforce CRAP threshold
+        run: |
+          python3 - <<'PYEOF'
+          import json, sys
+          with open("crap-report.json") as f:
+              report = json.load(f)
+          total = report["total_functions"]
+          crappy = report["crappy_functions"]
+          threshold = report["threshold"]
+          print("CRAP Score Report")
+          print("=================")
+          print(f"Threshold: {threshold} | Total functions: {total} | CRAPpy: {crappy}")
+          print()
+          if crappy > 0:
+              print(f"{crappy} function(s) exceed CRAP threshold {threshold}:")
+              print()
+              for fn in report["functions"]:
+                  if fn["crap_score"] > threshold:
+                      print(f"  {fn['crap_score']:>8.1f}  complexity={fn['complexity']}  "
+                            f"coverage={fn['coverage']}%  {fn['file']}:{fn['start_line']} {fn['name']}")
+              print()
+              sys.exit(1)
+          else:
+              print("All functions are below the CRAP threshold.")
+          PYEOF

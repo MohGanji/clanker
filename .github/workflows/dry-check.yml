@@ -1,0 +1,46 @@
+name: DRY Check
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  dry-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Run DRY check
+        run: python3 scripts/dry_check.py src --threshold 0.8 --min-lines 5 --language python -f json > dry-report.json
+
+      - name: Enforce DRY threshold
+        run: |
+          python3 - <<'PYEOF'
+          import json, sys
+          with open("dry-report.json") as f:
+              report = json.load(f)
+          candidates = report["candidates"]
+          print("DRY Check Report")
+          print("=================")
+          print(f"Threshold: {report['threshold']} | Files scanned: {report['files_scanned']} | Duplicates: {len(candidates)}")
+          print()
+          if candidates:
+              for c in candidates:
+                  left = c["left"]
+                  right = c["right"]
+                  print(f"  DUPLICATE score={c['score']:.2f}")
+                  print(f"    {left['name']}  {left['file']}:{left['start_line']}-{left['end_line']}")
+                  print(f"    {right['name']}  {right['file']}:{right['start_line']}-{right['end_line']}")
+                  print()
+              print(f"{len(candidates)} duplicate pair(s) found. Consider refactoring.")
+              sys.exit(1)
+          else:
+              print("No structural duplicates found. Code is DRY.")
+          PYEOF
